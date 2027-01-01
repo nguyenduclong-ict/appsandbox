@@ -438,16 +438,17 @@ static const wchar_t *IDD_LOG_CLASS     = L"AppSandboxIddLog";
 #define IDM_SIZE_FIRST     0x2120
 #define IDM_SCALE_FIRST    (IDM_SIZE_FIRST + ARRAYSIZE(g_view_sizes) * 16)
 #define IDM_SCALE_END      (IDM_SCALE_FIRST + ARRAYSIZE(g_view_scales) * 16)
+#define IDM_DRIVES         0x21D0
 #define IDM_USB_FIRST      0x2200
 #define IDM_USB_AVAILABLE  (IDM_USB_FIRST + ASB_USB_PORTS * 16)
 #define IDM_USB_END        (IDM_USB_AVAILABLE + 64 * 16)
 static const SIZE g_view_sizes[]={{1280,720},{1600,900},{1920,1080},{2560,1440},{3200,1800}};
 static const UINT g_view_scales[]={100,125,150,175,200};
-C_ASSERT(IDM_SCALE_END <= IDM_USB_FIRST);
+C_ASSERT(IDM_SCALE_END <= IDM_DRIVES);
 static const UINT g_viewer_commands[]={IDM_SEND_SAS,IDM_MATCH_WINDOW,IDM_SHARE_CLIPBOARD,IDM_XMIT_HOTKEYS,
     IDM_AUDIO_MUTE,IDM_FILE_TRANSFER,IDM_USE_HDR,IDM_FULLSCREEN,IDM_AUTO_DISPLAYS,IDM_SHOW_LOG,IDM_MICROPHONE,
     [ASB_VIEWER_USB_INDEX]=IDM_USB,[FULLSCREEN_HINT_INDEX]=IDM_FULLSCREEN_HINT,
-    [ASB_VIEWER_SIZE_INDEX]=IDM_VIEW_SIZE};
+    [ASB_VIEWER_SIZE_INDEX]=IDM_VIEW_SIZE,[ASB_VIEWER_DRIVES_INDEX]=IDM_DRIVES};
 static BOOL g_idd_class_registered;
 static WNDPROC g_orig_listbox_proc;
 static SRWLOCK g_mouse_capture_lock = SRWLOCK_INIT;
@@ -4181,6 +4182,7 @@ static BOOL idd_viewer_option_state(VmDisplayIdd *d,UINT *enabled,UINT *checked,
     if (d->main_hwnd && !d->in_grid && inst && inst->running && !inst->is_template && !inst->starting && !inst->building_vhdx) {
         *enabled|=1u<<FORCE_STOP_INDEX;
         if (!inst->shutdown_requested) *enabled|=1u<<SHUTDOWN_INDEX;
+        if (!_wcsicmp(d->os_type,L"Windows")) *enabled|=ASB_VIEWER_DRIVES;
     }
     *enabled|=1u<<FULLSCREEN_HINT_INDEX;
     if (d->fullscreen_hint) *checked|=1u<<FULLSCREEN_HINT_INDEX;
@@ -4825,6 +4827,10 @@ static LRESULT CALLBACK idd_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             wcscpy_s(target.os_type,ARRAYSIZE(target.os_type),d->os_type);
             if (!agent_overlay_open_files(d->agent_overlay,&target))
                 MessageBoxW(hwnd,L"The file explorer is unavailable.",L"App Sandbox",MB_OK|MB_ICONERROR);
+            return 0;
+        }
+        if (d && (wp & 0xFFF0)==IDM_DRIVES) {
+            PostMessageW(d->main_hwnd,WM_VIEWER_DRIVES,d->token,0);
             return 0;
         }
         if (d && (wp & 0xFFF0)==IDM_FULLSCREEN) {

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "ui.h"
 #include "headless.h"
+#include "network_drives.h"
 #include "../backend_win/gpu_broker.h"
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLine, int nCmdShow)
@@ -23,6 +24,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLine
     OleInitialize(NULL);
     CoInitializeSecurity(NULL, -1, NULL, NULL, RPC_C_AUTHN_LEVEL_PKT_PRIVACY,
                          RPC_C_IMP_LEVEL_IMPERSONATE, NULL, EOAC_NONE, NULL);
+
+    /* Run by the uninstaller. */
+    if (pCmdLine && wcsstr(pCmdLine, L"--remove-network-drive-access")) {
+        network_drives_remove_host_access();
+        OleUninitialize();
+        return 0;
+    }
 
     /* Headless daemon mode: appsandbox.exe --headless
        (normal launches pass no args, so the GUI path below is unaffected). */

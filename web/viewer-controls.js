@@ -9,6 +9,7 @@ document.body.insertAdjacentHTML('afterbegin', `<svg class="symbols" width="0" h
     <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></symbol>
     <symbol id="i-clipboard-on" viewBox="0 0 24 24"><use href="#i-clipboard"/><path d="m8.5 14 2.5 2.5 5-5"/></symbol>
     <symbol id="i-files" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h6l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/></symbol>
+    <symbol id="i-drives" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="9" rx="2"/><path d="M7 7.5h.1m3.4 0h.1M12 12v5M3 19h6m6 0h6"/><circle cx="12" cy="19" r="2.5"/></symbol>
     <symbol id="i-shutdown" viewBox="0 0 24 24"><path d="M12 3v9M7.2 5.6a8 8 0 1 0 9.6 0"/></symbol>
     <symbol id="i-hotkeys" viewBox="0 0 24 24"><rect x="1.4" y="5" width="21.2" height="14" rx="2.3"/><path d="M5 9h.15M8.5 9h.15M12 9h.15M15.5 9h.15M19 9h.15M5 12.1h.15M8.5 12.1h.15M12 12.1h.15M15.5 12.1h.15M19 12.1h.15M8 15.35h8"/></symbol>
     <symbol id="i-sas" viewBox="0 0 82 20">

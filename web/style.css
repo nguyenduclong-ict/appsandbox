@@ -920,6 +920,7 @@ tr.selected td { background: #1a3a5a; }
     flex-shrink: 0;
 }
 #edit-vm-overlay .modal { max-width: 480px; }
+#drives-overlay .modal { max-width: 540px; }
 .modal-form-body {
     min-height: 0;
     overflow-y: auto;
@@ -1128,3 +1129,34 @@ tr.selected td { background: #1a3a5a; }
     color: #888;
     text-align: center;
 }
+
+/* Network drives */
+#drives-status { margin: 0 0 8px; font-size: 12px; color: var(--text-dim); }
+#drives-status:empty { display: none; }
+#drives-list { list-style: none; margin: 0 0 12px; padding: 0; }
+#drives-list:empty { display: none; }
+#drives-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--ctrl-border);
+    border-radius: var(--radius);
+    margin-bottom: 4px;
+}
+#drives-list li > div { flex: 1; min-width: 0; }
+.drive-path { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.drive-state { font-size: 11px; color: var(--text-dim); overflow-wrap: anywhere; }
+.drive-state.connected { color: #7fd18b; }
+.drive-state.failed { color: #ffa59e; }
+#drives-list li:has(.disabled) > div { opacity: .6; }
+#drives-list button { flex: none; }
+#drives-overlay h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; }
+#drives-overlay .drive-path-row { flex-wrap: nowrap; }
+.drive-letter-label { margin-left: 8px; }
+#drive-letter { min-width: 56px; }
+.drive-writable { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; cursor: pointer; }
+#drive-note { margin: 8px 0 0; font-size: 11px; line-height: 15px; color: var(--text-dim); }
+#drive-note.warning { color: #ffc46b; }
+#drive-warn { display: block; margin-top: 8px; }
+#drive-warn:empty { display: none; }

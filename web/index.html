@@ -380,6 +380,47 @@
     </div>
 </div>
 
+<div class="modal-overlay" id="drives-overlay">
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="drives-title">
+        <h3 id="drives-title">Network Drives</h3>
+        <div class="modal-form-body">
+            <div>
+                <p id="drives-status"></p>
+                <ul id="drives-list" aria-label="Network drives"></ul>
+                <h4>Add a drive</h4>
+                <div class="form-grid">
+                    <label for="drive-kind">Source:</label>
+                    <div class="form-row">
+                        <select id="drive-kind" onchange="onDriveKindChange()">
+                            <option value="folder">Folder on this PC</option>
+                            <option value="nas">Network share (NAS)</option>
+                        </select>
+                        <label for="drive-letter" class="drive-letter-label">Letter:</label>
+                        <select id="drive-letter"></select>
+                    </div>
+                    <label for="drive-path" id="drive-path-label">Folder:</label>
+                    <div class="form-row drive-path-row">
+                        <input type="text" id="drive-path" maxlength="250" spellcheck="false" autocomplete="off" aria-describedby="drive-warn">
+                        <button id="btn-browse-drive" onclick="sendCmd('browseNetworkDrive', { path: document.getElementById('drive-path').value.trim() })">Browse…</button>
+                    </div>
+                    <label for="drive-user" class="drive-nas">User name:</label>
+                    <div class="form-row drive-nas"><input type="text" id="drive-user" maxlength="127" spellcheck="false" autocomplete="off"></div>
+                    <label for="drive-password" class="drive-nas">Password:</label>
+                    <div class="form-row drive-nas"><input type="password" id="drive-password" maxlength="250" autocomplete="new-password"></div>
+                </div>
+                <label class="drive-folder drive-writable"><input type="checkbox" id="drive-writable" onchange="onDriveKindChange()"> Let the VM change and delete files</label>
+                <p id="drive-note" class="host-info"></p>
+                <span id="drive-warn" class="field-warn" aria-live="polite"></span>
+            </div>
+        </div>
+        <div class="modal-buttons">
+            <button id="btn-reconnect-drives" onclick="sendCmd('reconnectNetworkDrives', { vmId: drivesModal.id })">Reconnect</button>
+            <button id="btn-add-drive" class="primary" onclick="addNetworkDrive()">Add Drive</button>
+            <button onclick="closeDrivesModal()">Close</button>
+        </div>
+    </div>
+</div>
+
 <!-- Confirm modal -->
 <div class="modal-overlay" id="modal-overlay">
     <div class="modal">

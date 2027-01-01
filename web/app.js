@@ -201,6 +201,10 @@ window.onHostMessage = function(msg) {
         case 'hostInfo':      updateHostInfo(msg); break;
         case 'browseResult':  onBrowseResult(msg.path); break;
         case 'diskDirectoryBrowseResult': onDiskDirectoryBrowseResult(msg.path); break;
+        case 'networkDriveBrowseResult': onDriveBrowseResult(msg.path); break;
+        case 'networkDrives': networkDrives = msg.drives || []; renderDrivesModal(); break;
+        case 'openNetworkDrives': onOpenNetworkDrives(msg.vmId); break;
+        case 'networkDriveAdded': onNetworkDriveAdded(msg); break;
         case 'diskSpace':     onDiskSpace(msg); break;
         case 'vmEditResult':
             if (pendingVmEdit && pendingVmEdit.requestId === msg.requestId) {
@@ -1177,6 +1181,15 @@ document.addEventListener('keydown', function(e) {
         else trapModalFocus(e, snapshotOverlay);
         return;
     }
+    var drivesOverlay = document.getElementById('drives-overlay');
+    if (drivesOverlay.classList.contains('active')) {
+        if (e.key === 'Escape') { e.preventDefault(); closeDrivesModal(); }
+        else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
+            e.preventDefault();
+            addNetworkDrive();
+        } else trapModalFocus(e, drivesOverlay);
+        return;
+    }
     var mcpOverlay = document.getElementById('mcp-overlay');
     if (mcpOverlay.classList.contains('active')) {
         if (e.key === 'Escape') closeMcpDetails();
@@ -1373,6 +1386,8 @@ function updateRow(entry, vm, snapshotLabel) {
         options.setAttribute('aria-haspopup', 'menu');
         actions.appendChild(options);
     }
+    if (!hostBridge.isMac && !gridMode && vm.osType === 'windows11' && !vm.isTemplate)
+        actions.appendChild(vmAction('drives', 'Network Drives', vm.installComplete, function() { openDrivesModal(vm.id); }, 'Use folders of this PC or a NAS as drives in the VM'));
     actions.append(
         vmAction('edit', 'Edit', canEditVm(vm), function() { openEditVmModal(vmIndexById(vm.id)); }, 'Edit settings when stopped'),
         vmAction('delete', 'Delete', !busy, function() { onDeleteVm(vmIndexById(vm.id)); }, 'Delete sandbox and disks')
@@ -1537,6 +1552,7 @@ gridPicker.querySelector('form').onsubmit = async event => {
 function renderMachines() {
     updateEditVmModal();
     renderSnapshotModal();
+    renderDrivesModal();
     var ids = new Set(vms.map(function(vm) { return vm.id; }));
     Object.keys(rowCache).forEach(function(id) {
         if (ids.has(id)) return;
@@ -2097,7 +2113,7 @@ function vmContextItems(id) {
     var row = rowCache[id], index = vmIndexById(id);
     if (!row || index < 0) return null;
     selectVm(id);
-    var order = ['window-options', 'start', 'connect-idd', 'ssh', 'shutdown', 'stop', 'edit', 'snapshots', 'delete'];
+    var order = ['window-options', 'start', 'connect-idd', 'ssh', 'shutdown', 'stop', 'drives', 'edit', 'snapshots', 'delete'];
     var buttons = order.map(function(action) { return row.querySelector('[data-vm-action="' + action + '"]'); })
         .filter(function(btn) { return btn && !btn.disabled; });
     const items = buttons.map(btn => ({action: btn.dataset.vmAction, label: btn.dataset.menuLabel}));
@@ -2865,9 +2881,137 @@ async function modalResolve(result) {
     }
 }
 
+/* ---- Network drives ---- */
+
+let networkDrives = [];
+let drivesModal = null;
+const driveStates = {waiting: 'Connects when the VM runs', connecting: 'Connecting…', connected: 'Connected', failed: 'Not connected', disabled: 'Disabled', removing: 'Removing…'};
+
+function openDrivesModal(id) {
+    drivesModal = {id, previousFocus: document.activeElement, signature: ''};
+    for (const field of ['drive-path', 'drive-user', 'drive-password']) document.getElementById(field).value = '';
+    document.getElementById('drive-kind').value = 'folder';
+    document.getElementById('drive-writable').checked = false;
+    document.getElementById('drive-warn').textContent = '';
+    onDriveKindChange();
+    renderDrivesModal();
+    document.getElementById('drives-overlay').classList.add('active');
+    document.getElementById('drive-path').focus();
+}
+
+/* From the button in a VM's viewer. Another open dialog keeps its contents. */
+function onOpenNetworkDrives(id) {
+    if (drivesModal && drivesModal.id !== id) closeDrivesModal();
+    const vm = vms[vmIndexById(id)];
+    if (vm && vm.installComplete && !document.querySelector('.modal-overlay.active')) openDrivesModal(id);
+}
+
+function closeDrivesModal() {
+    document.getElementById('drive-password').value = '';
+    document.getElementById('drives-overlay').classList.remove('active');
+    restoreVmModalFocus(drivesModal, '.drives');
+    drivesModal = null;
+}
+
+function renderDrivesModal() {
+    if (!drivesModal) return;
+    const vm = vms[vmIndexById(drivesModal.id)];
+    if (!vm) { closeDrivesModal(); return; }
+    const drives = networkDrives.filter(drive => drive.vmId === vm.id).sort((a, b) => a.letter < b.letter ? -1 : 1);
+    const supported = vm.sshEnabled && vm.sshDeployKey;
+    const signature = JSON.stringify([vm.name, vm.running, vm.sshState, supported, drives]);
+    if (signature === drivesModal.signature) return;
+    drivesModal.signature = signature;
+    document.getElementById('drives-title').textContent = 'Network Drives — ' + vm.name;
+    document.getElementById('drives-status').textContent =
+        !supported ? 'This VM was created without SSH Server and the SSH key, which network drives need.' :
+        !drives.length ? 'This VM has no network drives.' : '';
+    const list = document.getElementById('drives-list');
+    const focused = list.contains(document.activeElement) && document.activeElement.dataset.key;
+    list.replaceChildren(...drives.map(drive => {
+        const item = document.createElement('li');
+        const text = document.createElement('div');
+        const path = document.createElement('div');
+        const state = document.createElement('div');
+        path.textContent = drive.letter + ':  ' + drive.path;
+        path.title = drive.path;
+        path.className = 'drive-path';
+        state.textContent = (drive.nas ? 'Network share' : drive.writable ? 'Read and write' : 'Read only') + ' · ' +
+            (drive.state === 'failed' && drive.error ? drive.error : driveStates[drive.state]);
+        state.className = 'drive-state ' + drive.state;
+        text.append(path, state);
+        const toggle = document.createElement('button');
+        toggle.textContent = drive.disabled ? 'Enable' : 'Disable';
+        toggle.disabled = drive.state === 'removing';
+        toggle.dataset.key = drive.letter + 'toggle';
+        toggle.setAttribute('aria-label', toggle.textContent + ' drive ' + drive.letter);
+        toggle.onclick = () => sendCmd('enableNetworkDrive', {vmId: vm.id, letter: drive.letter, enabled: !!drive.disabled});
+        const remove = document.createElement('button');
+        remove.textContent = 'Remove';
+        remove.dataset.key = drive.letter + 'remove';
+        remove.disabled = drive.state === 'removing';
+        remove.setAttribute('aria-label', 'Remove drive ' + drive.letter);
+        remove.onclick = () => sendCmd('removeNetworkDrive', {vmId: vm.id, letter: drive.letter});
+        item.append(text, toggle, remove);
+        return item;
+    }));
+    if (focused) list.querySelector('[data-key="' + focused + '"]')?.focus({preventScroll: true});
+    const letters = document.getElementById('drive-letter');
+    const free = Array.from('ZYXWVUTSRQPONMLKJIHGFED').filter(letter => !drives.some(drive => drive.letter === letter));
+    const selected = free.includes(letters.value) ? letters.value : free[0];
+    letters.replaceChildren(...free.map(letter => new Option(letter + ':', letter)));
+    letters.value = selected;
+    document.getElementById('btn-add-drive').disabled = !supported;
+    document.getElementById('btn-reconnect-drives').disabled = !vm.running || !drives.some(drive => !drive.disabled);
+}
+
+function onDriveKindChange() {
+    const nas = document.getElementById('drive-kind').value === 'nas';
+    const writable = document.getElementById('drive-writable').checked;
+    document.querySelectorAll('#drives-overlay .drive-nas').forEach(el => { el.style.display = nas ? '' : 'none'; });
+    document.querySelectorAll('#drives-overlay .drive-folder').forEach(el => { el.style.display = nas ? 'none' : ''; });
+    document.getElementById('btn-browse-drive').style.display = nas ? 'none' : '';
+    document.getElementById('drive-path-label').textContent = nas ? 'Share:' : 'Folder:';
+    document.getElementById('drive-path').placeholder = nas ? '\\\\server\\share' : 'D:\\Shared';
+    const note = document.getElementById('drive-note');
+    note.textContent = nas ? 'The NAS decides what this user can change. Programs in the VM can use the drive while it is connected.' :
+        writable ? 'Any program in the VM, including malware, can change, encrypt or delete everything in this folder.' :
+        'Programs in the VM can read everything in this folder. Windows adds a permission for this VM to the folder and its contents.';
+    note.classList.toggle('warning', !nas && writable);
+}
+
+function onDriveBrowseResult(path) {
+    if (drivesModal) document.getElementById('drive-path').value = path;
+}
+
+function addNetworkDrive() {
+    if (!drivesModal || document.getElementById('btn-add-drive').disabled) return;
+    const kind = document.getElementById('drive-kind').value;
+    const drive = {
+        vmId: drivesModal.id, kind, letter: document.getElementById('drive-letter').value,
+        path: document.getElementById('drive-path').value.trim()
+    };
+    if (kind === 'nas') {
+        drive.user = document.getElementById('drive-user').value.trim();
+        drive.password = document.getElementById('drive-password').value;
+    } else drive.writable = document.getElementById('drive-writable').checked;
+    document.getElementById('drive-warn').textContent = drive.path ? '' : kind === 'nas' ? 'Enter the share.' : 'Choose a folder.';
+    if (!drive.path) return;
+    sendCmd('addNetworkDrive', drive);
+}
+
+function onNetworkDriveAdded(msg) {
+    if (!drivesModal || drivesModal.id !== msg.vmId) return;
+    document.getElementById('drive-warn').textContent = msg.error || '';
+    if (msg.error) return;
+    for (const field of ['drive-path', 'drive-user', 'drive-password']) document.getElementById(field).value = '';
+    document.getElementById('drive-writable').checked = false;
+    onDriveKindChange();
+}
+
 /* ---- Minimum size reporting ---- */
 
-const fittedDialogs = ':is(#mcp-overlay, #create-vm-overlay, #edit-vm-overlay)';
+const fittedDialogs = ':is(#mcp-overlay, #create-vm-overlay, #edit-vm-overlay, #drives-overlay)';
 let lastDialogHeight = 0;
 const dialogSizer = new ResizeObserver(() => {
     const dialog = document.querySelector(fittedDialogs + '.active .modal');
@@ -2881,18 +3025,16 @@ document.querySelectorAll(fittedDialogs + ' .modal-form-body > *').forEach(el =>
 
 function reportMinSize() {
     if (gridMode) return;
-    const header = document.querySelector('.library-bar').offsetHeight +
-        document.querySelector('.vm-columns').offsetHeight + (hostBridge.isMac ? 8 : 0);
-    const tenth = grid.childElementCount > 10 && grid.children[9];
-    let height = header + (tenth ? tenth.offsetTop + tenth.offsetHeight : grid.offsetHeight);
-    let maxHeight = tenth ? header + grid.offsetHeight : 0;
+    let height, maxHeight = 0;
     if (hostBridge.isWebView2) {
-        if (!grid.childElementCount) height = 240;
-        if (gridLaunch.matches(':popover-open')) height = Math.max(height, 240);
-        if (document.querySelector('.modal-overlay.active:not(' + fittedDialogs + ')')) {
-            height = Math.max(height, 460);
-            maxHeight = 0;
-        }
+        /* The user chooses the height; a dialog can need more than the minimum (MIN_LIST_HEIGHT in ui.c). */
+        height = document.querySelector('.modal-overlay.active:not(' + fittedDialogs + ')') ? 460 : 360;
+    } else {
+        const header = document.querySelector('.library-bar').offsetHeight +
+            document.querySelector('.vm-columns').offsetHeight + (hostBridge.isMac ? 8 : 0);
+        const tenth = grid.childElementCount > 10 && grid.children[9];
+        height = header + (tenth ? tenth.offsetTop + tenth.offsetHeight : grid.offsetHeight);
+        maxHeight = tenth ? header + grid.offsetHeight : 0;
     }
     if (height === lastRowsHeight && maxHeight === lastMaxRowsHeight) return;
     lastRowsHeight = height;

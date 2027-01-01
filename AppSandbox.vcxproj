@@ -210,6 +210,7 @@ xcopy /Y /I "$(SolutionDir)tools\win-mesa-gl\prebuilt\x64\*.dll" "$(OutDir)resou
     <ClCompile Include="src\backend_win\file_explorer.c" />
     <ClCompile Include="src\backend_win\gpu_broker.c" />
     <ClCompile Include="src\app_win\webview2_bridge.c" />
+    <ClCompile Include="src\app_win\network_drives.c" />
     <ClCompile Include="src\app_win\headless.c" />
     <ClCompile Include="src\core\api_operations.c" />
     <ClCompile Include="src\core\audio_session.c" />
@@ -227,6 +228,7 @@ xcopy /Y /I "$(SolutionDir)tools\win-mesa-gl\prebuilt\x64\*.dll" "$(OutDir)resou
     <ClInclude Include="src\backend_win\asb_core.h" />
     <ClInclude Include="src\backend_win\asb_display.h" />
     <ClInclude Include="src\app_win\webview2_bridge.h" />
+    <ClInclude Include="src\app_win\network_drives.h" />
     <ClInclude Include="src\app_win\headless.h" />
     <ClInclude Include="src\backend_win\hcs_vm.h" />
     <ClInclude Include="src\backend_win\hcn_network.h" />

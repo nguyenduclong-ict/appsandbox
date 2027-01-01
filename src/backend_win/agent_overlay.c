@@ -239,7 +239,7 @@ static HRESULT STDMETHODCALLTYPE message_invoke(ICoreWebView2WebMessageReceivedE
         wchar_t *end;
         unsigned long option=wcstoul(text+14,&end,10);
         if (text[14]>=L'0' && text[14]<=L'9' && !*end &&
-            (option<=ASB_VIEWER_SIZE_INDEX || (option<=USHRT_MAX && !IsRectEmpty(&s->submenu_bounds))))
+            (option<=ASB_VIEWER_DRIVES_INDEX || (option<=USHRT_MAX && !IsRectEmpty(&s->submenu_bounds))))
             PostMessageW(s->notify,s->options_message,option,0);
     }
     else if (!wcscmp(text,L"take_control") && active(s)) {

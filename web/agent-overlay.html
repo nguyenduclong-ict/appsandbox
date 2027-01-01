@@ -71,10 +71,10 @@ button { box-sizing:border-box; height:26px; padding:4px 12px; border:1px solid 
   #actions .sas { width:84px; }
   #actions .sep { margin:0 4px; }
 }
-@media(max-width:745px) { #viewer-bar:not(.floating) #actions :is(.clipboard,.files) { display:none; } }
+@media(max-width:745px) { #viewer-bar:not(.floating) #actions :is(.clipboard,.files,.drives) { display:none; } }
 @media(max-width:660px) { #viewer-bar:not(.floating) #actions :is(.speaker,.expand) { display:none; } }
 @media(max-width:590px) { #viewer-bar:not(.floating) #actions .sas, .floating #vm-name { display:none; } }
-@media(max-width:500px) { #viewer-bar:not(.floating) #actions :is(.hotkeys,.match,.keyboard-sep),.floating #actions :is(.clipboard,.files) { display:none; } }
+@media(max-width:500px) { #viewer-bar:not(.floating) #actions :is(.hotkeys,.match,.keyboard-sep),.floating #actions :is(.clipboard,.files,.drives) { display:none; } }
 @media(max-width:435px) { #viewer-bar:not(.floating) #actions :is(.mic,.usb,.local), .floating #actions .sas { display:none; } }
 .viewer-panel { position:absolute; width:350px; max-width:calc(100% - 16px); max-height:calc(100% - 64px);
   overflow-y:auto; color-scheme:dark; scrollbar-width:thin; padding:6px; box-sizing:border-box; border:1px solid #ffffff30;
@@ -207,11 +207,11 @@ function sendToolbarImages() {
   window.chrome.webview.postMessage({toolbar:items,state:toolbarState});
 }
 function buildToolbar(order,windowsGuest) {
-  const commands=[...viewerShortcuts,['hotkeys','Transmit Keyboard Hotkeys',1<<3],['sas','Send Ctrl+Alt+Del',1],
+  const commands=[...viewerShortcuts,['drives','Network Drives',1<<20],['hotkeys','Transmit Keyboard Hotkeys',1<<3],['sas','Send Ctrl+Alt+Del',1],
                   ['match','Match window size',1<<1],['size','VM resolution and scale',1<<19],['expand','Enter fullscreen',1<<7]];
   for(const bit of order) {
     const command=commands.find(c=>c[2]===bit);
-    if(!command||(!windowsGuest&&command[0]==='sas')) continue;
+    if(!command||(!windowsGuest&&(command[0]==='sas'||command[0]==='drives'))) continue;
     const name=command[0];
     if(name==='hotkeys'||name==='match') {
       const sep=document.createElement('span');

@@ -58,6 +58,12 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Change /TN {#HelperTask} /DISABLE"
 Filename: "{app}\AppSandbox.exe"; WorkingDir: "{app}"; Description: "Start {#AppName}"; Flags: postinstall nowait skipifsilent runascurrentuser
 #endif
 
+; Undo what network drives changed on this PC: accounts, folder permissions, shares and firewall rules.
+#ifndef TestBuild
+[UninstallRun]
+Filename: "{app}\AppSandbox.exe"; Parameters: "--remove-network-drive-access"; Flags: runhidden; RunOnceId: "NetworkDrives"
+#endif
+
 ; Files that App Sandbox downloads or writes next to its program. VMs and settings are elsewhere and stay.
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\cuda"

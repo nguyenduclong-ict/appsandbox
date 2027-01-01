@@ -14,6 +14,7 @@
 #include "api_contract.h"
 #include "api_json.h"
 #include "headless.h"
+#include "network_drives.h"
 #include "resource.h"
 #include "hcs_vm.h"
 #include "usb_device.h"
@@ -47,7 +48,8 @@ static HWND g_hwnd_main = NULL;
 static HINSTANCE g_hInstance = NULL;
 
 /* Minimum window size */
-static int g_rows_height, g_max_rows_height, g_user_rows_height, g_dialog_height;
+#define MIN_LIST_HEIGHT 360             /* also in web/app.js */
+static int g_rows_height, g_list_height = 512, g_dialog_height;
 static SIZE g_grid_size = {1280, 800};
 static int g_list_width;
 static BOOL g_sizing, g_restore_size;
@@ -91,6 +93,7 @@ static UINT64 g_grid_menu_vm;
 #define WM_VM_SHUTDOWN_TIMEOUT (WM_APP + 9)
 #define WM_PREREQ_DONE        (WM_APP + 17)
 #define WM_DISK_SPACE         (WM_APP + 19)
+#define WM_NETWORK_DRIVES     (WM_APP + 37)
 
 /* Tray */
 #define TRAY_CMD_SHOW          1
@@ -894,9 +897,7 @@ static void fit_main_window(void)
         !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &info)) return;
     int dpi = GetDpiForWindow(hwnd);
     int border = frame.bottom - frame.top - client.bottom;
-    int height = g_grid_active ? g_grid_size.cy : g_rows_height;
-    if (!g_grid_active && g_max_rows_height && g_user_rows_height)
-        height = min(g_user_rows_height, g_max_rows_height);
+    int height = g_grid_active ? g_grid_size.cy : g_rows_height ? max(g_rows_height, g_list_height) : 0;
     int width = frame.right - frame.left;
     if (!height && !g_dialog_height) return;
     if (g_grid_active || g_list_width) {
@@ -1509,6 +1510,7 @@ static void handle_webview2_message(const wchar_t *json)
         if (!asb_api_start(g_hInstance, g_hwnd_main))
             ui_show_alert(L"The local API could not start. See headless.log for details.");
         send_full_state();
+        network_drives_start(g_hwnd_main, WM_NETWORK_DRIVES);
     } else if (wcscmp(action,L"vmContextMenu")==0) {
         if (!g_vm_menu) {
             g_vm_menu=_wcsdup(json);
@@ -1801,15 +1803,17 @@ static void handle_webview2_message(const wchar_t *json)
             free(copy);
             send_disk_space(json, FALSE);
         }
-    } else if (wcscmp(action, L"browseDiskDirectory") == 0) {
+    } else if (network_drives_command(action, json)) {
+    } else if (wcscmp(action, L"browseDiskDirectory") == 0 || wcscmp(action, L"browseNetworkDrive") == 0) {
+        BOOL disks = wcscmp(action, L"browseDiskDirectory") == 0;
         BROWSEINFOW browse;
         PIDLIST_ABSOLUTE selection;
         wchar_t initial[MAX_PATH] = {0}, path[MAX_PATH] = {0};
         json_get_string(json, L"path", initial, MAX_PATH);
-        if (!initial[0]) asb_default_disk_directory(initial, MAX_PATH);
+        if (!initial[0] && disks) asb_default_disk_directory(initial, MAX_PATH);
         ZeroMemory(&browse, sizeof(browse));
         browse.hwndOwner = g_hwnd_main;
-        browse.lpszTitle = L"Choose a folder for VM disks";
+        browse.lpszTitle = disks ? L"Choose a folder for VM disks" : L"Choose a folder to share with the VM";
         browse.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX;
         browse.lpfn = disk_folder_browse_callback;
         browse.lParam = (LPARAM)initial;
@@ -1820,7 +1824,7 @@ static void handle_webview2_message(const wchar_t *json)
                 JsonBuilder jb;
                 jb_init(&jb, json_buf, 2048);
                 jb_object_begin(&jb);
-                jb_string(&jb, L"type", L"diskDirectoryBrowseResult");
+                jb_string(&jb, L"type", disks ? L"diskDirectoryBrowseResult" : L"networkDriveBrowseResult");
                 jb_string(&jb, L"path", path);
                 jb_object_end(&jb);
                 webview2_post(json_buf);
@@ -1938,9 +1942,6 @@ static void on_webview2_message(const wchar_t *json)
     if (!wcscmp(action, L"setMinSize")) {
         int height;
         if (json_get_int(json, L"rowsHeight", &height) && height > 0 && height < 16384) {
-            int maximum = 0;
-            json_get_int(json, L"maxRowsHeight", &maximum);
-            g_max_rows_height = maximum > height && maximum < 16384 ? maximum : 0;
             g_rows_height = height;
             if (!g_grid_active) fit_main_window();
         } else if (json_get_int(json, L"dialogHeight", &height) && height >= 0 && height < 16384) {
@@ -2063,6 +2064,21 @@ static LRESULT CALLBACK main_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
 
+    case WM_VIEWER_DRIVES:
+        if (g_grid_active || !wp) return 0;
+        for (int i=0;i<ASB_MAX_VMS;++i) {
+            if (vm_display_idd_token(g_idd_displays[i])!=wp) continue;
+            wchar_t id[ASB_VM_ID_TEXT_SIZE],message[96];
+            asb_vm_id_format_w(g_display_vm_ids[i],id);
+            swprintf_s(message,ARRAYSIZE(message),L"{\"type\":\"openNetworkDrives\",\"vmId\":\"%ls\"}",id);
+            if (IsIconic(hwnd)) ShowWindow(hwnd,SW_RESTORE);
+            else if (!IsWindowVisible(hwnd)) ShowWindow(hwnd,SW_SHOW);
+            SetForegroundWindow(hwnd);
+            webview2_post(message);
+            break;
+        }
+        return 0;
+
     case WM_GRID_OPTIONS:
         if (!g_grid_active || !wp) return 0;
         for (int i=0;i<ASB_MAX_VMS;++i) {
@@ -2113,19 +2129,9 @@ static LRESULT CALLBACK main_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g_sizing = TRUE;
         break;
 
-    case WM_SIZING:
-        if (!g_grid_active && !g_dialog_height && g_rows_height && !g_max_rows_height) {
-            RECT frame, *next = (RECT *)lp;
-            if (!GetWindowRect(hwnd, &frame)) break;
-            next->top = frame.top;
-            next->bottom = frame.bottom;
-            return TRUE;
-        }
-        break;
-
     case WM_EXITSIZEMOVE:
         g_sizing = FALSE;
-        if ((g_grid_active || g_max_rows_height) && !g_grid_fullscreen && !g_dialog_height && !IsZoomed(hwnd) && !IsIconic(hwnd)) {
+        if (!g_grid_fullscreen && !g_dialog_height && !IsZoomed(hwnd) && !IsIconic(hwnd)) {
             RECT client;
             GetClientRect(hwnd, &client);
             int dpi = GetDpiForWindow(hwnd);
@@ -2133,7 +2139,7 @@ static LRESULT CALLBACK main_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 g_grid_size.cx = MulDiv(client.right, 96, dpi);
                 g_grid_size.cy = MulDiv(client.bottom, 96, dpi);
             } else {
-                g_user_rows_height = MulDiv(client.bottom, 96, dpi);
+                g_list_height = MulDiv(client.bottom, 96, dpi);
             }
         }
         fit_main_window();
@@ -2166,16 +2172,11 @@ static LRESULT CALLBACK main_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     {
         MINMAXINFO *mmi = (MINMAXINFO *)lp;
         UINT dpi = GetDpiForWindow(hwnd);
-        BOOL resizable_list = !g_grid_active && !g_dialog_height && g_max_rows_height;
-        int min_height = g_grid_active ? 460 : resizable_list ? 240 : 80;
+        int min_height = g_grid_active ? 460 : MIN_LIST_HEIGHT;
         RECT rc = {0, 0, MulDiv(640, dpi, 96), MulDiv(min_height, dpi, 96)};
         AdjustWindowRectExForDpi(&rc, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
         mmi->ptMinTrackSize.x = rc.right - rc.left;
         mmi->ptMinTrackSize.y = rc.bottom - rc.top;
-        if (resizable_list) {
-            int border = rc.bottom - rc.top - MulDiv(min_height, dpi, 96);
-            mmi->ptMaxTrackSize.y = min(mmi->ptMaxTrackSize.y, MulDiv(g_max_rows_height, dpi, 96) + border);
-        }
         return 0;
     }
 
@@ -2188,14 +2189,20 @@ static LRESULT CALLBACK main_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     case WM_CORE_CHANGED:
         InterlockedExchange(&g_refresh_pending, 0);
+        network_drives_sync();
         if (g_command_depth || asb_api_busy()) return 0;
         reconcile_displays();
         send_vm_list();
         send_templates();
         return 0;
 
+    case WM_NETWORK_DRIVES:
+        network_drives_post();
+        return 0;
+
     case WM_VM_AGENT_STATUS:
     {
+        network_drives_sync();
         reconcile_displays();
         VmInstance *inst = asb_find_vm_by_id((UINT64)lp);
         if (!g_grid_active && inst && inst->running && inst->agent_online && !inst->display_suppressed && !inst->shutdown_requested) {
@@ -2437,6 +2444,7 @@ static LRESULT CALLBACK main_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g_vm_menu=NULL;
         asb_file_forget(0);
         asb_api_stop();
+        network_drives_stop();
         asb_events_unsubscribe(g_core_subscription);
         g_core_subscription = 0;
         tray_remove();
