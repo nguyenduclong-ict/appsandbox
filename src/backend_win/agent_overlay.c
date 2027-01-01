@@ -239,7 +239,7 @@ static HRESULT STDMETHODCALLTYPE message_invoke(ICoreWebView2WebMessageReceivedE
         wchar_t *end;
         unsigned long option=wcstoul(text+14,&end,10);
         if (text[14]>=L'0' && text[14]<=L'9' && !*end &&
-            (option<=18 || (option<=USHRT_MAX && !IsRectEmpty(&s->submenu_bounds))))
+            (option<=ASB_VIEWER_SIZE_INDEX || (option<=USHRT_MAX && !IsRectEmpty(&s->submenu_bounds))))
             PostMessageW(s->notify,s->options_message,option,0);
     }
     else if (!wcscmp(text,L"take_control") && active(s)) {
@@ -494,6 +494,24 @@ void agent_overlay_submenu(AgentOverlay *s, UINT option, HMENU menu)
     jb_object_end(&jb);
     s->webview->lpVtbl->PostWebMessageAsJson(s->webview, json);
     free(json);
+}
+
+void agent_overlay_set_render(AgentOverlay *s, HWND render)
+{
+    if (s && !s->closed) s->render = render;
+}
+
+void agent_overlay_notice(AgentOverlay *s, const wchar_t *text)
+{
+    wchar_t json[512];
+    JsonBuilder jb;
+    if (!agent_overlay_is_ready(s)) return;
+    jb_init(&jb, json, ARRAYSIZE(json));
+    jb_object_begin(&jb);
+    jb_string(&jb, L"type", L"viewer_notice");
+    jb_string(&jb, L"text", text);
+    jb_object_end(&jb);
+    s->webview->lpVtbl->PostWebMessageAsJson(s->webview, json);
 }
 
 BOOL agent_overlay_is_ready(AgentOverlay *s)

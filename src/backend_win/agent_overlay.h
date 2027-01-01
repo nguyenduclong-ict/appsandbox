@@ -7,6 +7,9 @@ AgentOverlay *agent_overlay_create(HWND render, HWND notify, UINT take_control_m
 void agent_overlay_viewer_options(AgentOverlay *overlay, UINT enabled, UINT checked, BOOL windowsGuest);
 void agent_overlay_submenu(AgentOverlay *overlay, UINT option, HMENU menu);
 BOOL agent_overlay_submenu_open(AgentOverlay *overlay, UINT option);
+void agent_overlay_set_render(AgentOverlay *overlay, HWND render);
+/* Short message under the toolbar. An empty string removes it. */
+void agent_overlay_notice(AgentOverlay *overlay, const wchar_t *text);
 BOOL agent_overlay_open_files(AgentOverlay *,const AsbHeadlessTarget *);
 void agent_overlay_set_layout(AgentOverlay *overlay, BOOL fullscreen, int bar_height, int bar_inset, int caption_width);
 BOOL agent_overlay_is_ready(AgentOverlay *overlay);

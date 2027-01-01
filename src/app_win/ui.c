@@ -151,7 +151,7 @@ static void safe_destroy_idd(int idx)
     if (idx >= 0 && idx < ASB_MAX_VMS && g_idd_displays[idx]) {
         VmDisplayIdd *d = g_idd_displays[idx];
         g_idd_displays[idx] = NULL;
-        vm_display_idd_destroy(d);
+        vm_display_idd_release(d);
     }
 }
 
@@ -2445,6 +2445,7 @@ static LRESULT CALLBACK main_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             safe_destroy_rdp(i);
             safe_destroy_idd(i);
         }
+        vm_display_idd_wait_released(30000);
         asb_cleanup();
         g_hwnd_main = NULL;
         PostQuitMessage(0);

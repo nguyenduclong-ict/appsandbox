@@ -21,6 +21,7 @@ document.body.insertAdjacentHTML('afterbegin', `<svg class="symbols" width="0" h
             M72.4 13.3q-.7.6-1.9.6c-1.7 0-2.6-1.1-2.6-2.7s1-2.7 2.5-2.7 2.3 1.1 2.3 2.5H68M74.9 5.9v7.9"/>
     </symbol>
     <symbol id="i-match" viewBox="0 0 24 24"><rect x="1.8" y="4" width="20.4" height="16" rx="1.8"/><path d="M5.2 12h13.6M8.3 8.9 5.2 12l3.1 3.1m7.4-6.2 3.1 3.1-3.1 3.1"/></symbol>
+    <symbol id="i-size" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="1.8"/><path d="M2 12h9a1 1 0 0 1 1 1v7M15.5 11l3-3m-3 0h3v3"/></symbol>
 </svg>`);
 
 function vmIcon(name) {
@@ -57,7 +58,7 @@ const micFlags = {enabled: 1 << 11, active: 1 << 12, idle: 1 << 13, inUse: 1 << 
 function viewerShortcut([action, label, bit], select) {
     const button = vmAction(action, label, false, () => select(button));
     button.dataset.shortcut = bit;
-    if (action === 'mic' || action === 'usb') button.setAttribute('aria-haspopup', 'menu');
+    if (action === 'mic' || action === 'usb' || action === 'size') button.setAttribute('aria-haspopup', 'menu');
     return button;
 }
 

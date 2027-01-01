@@ -25,6 +25,10 @@ void vm_display_idd_set_grid(VmDisplayIdd *display, const VmDisplayGrid *grid);
 void vm_display_idd_request_close(VmDisplayIdd *display);
 BOOL vm_display_idd_wait_closed(VmDisplayIdd *display, DWORD timeout);
 void vm_display_idd_destroy(VmDisplayIdd *display);
+/* Like destroy, but finishes a viewer that is slow to close on another thread so the caller can go on.
+   Call vm_display_idd_wait_released before shutting the core down. */
+void vm_display_idd_release(VmDisplayIdd *display);
+void vm_display_idd_wait_released(DWORD timeout);
 BOOL vm_display_idd_is_active(VmDisplayIdd *display);
 BOOL vm_display_idd_is_open(VmDisplayIdd *display);
 UINT_PTR vm_display_idd_token(VmDisplayIdd *display);

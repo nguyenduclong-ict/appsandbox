@@ -51,10 +51,14 @@ button { box-sizing:border-box; height:26px; padding:4px 12px; border:1px solid 
 #actions .shutdown.hovered, #actions .shutdown.expanded { color:var(--danger,#ff8787); background:#f35a5a1a; }
 #actions button.hovered, #actions button.expanded { background:var(--hover,#ffffff1c); }
 #actions svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; fill:none; }
-#actions :is(.hotkeys,.match) svg { width:20px; height:20px; }
+#actions :is(.hotkeys,.match,.size) svg { width:20px; height:20px; }
 #actions .sas { width:91px; }
 #actions .sas svg { width:82px; height:20px; }
 #actions .sep { width:1px; height:16px; background:var(--divider,#ffffff26); margin:0 7px; }
+#notice { position:absolute; left:50%; top:calc(var(--bar-height,0px) + 12px); transform:translateX(-50%); box-sizing:border-box;
+  max-width:calc(100% - 32px); padding:8px 14px; border:1px solid #ffffff30; border-radius:8px; background:#24262bfa;
+  box-shadow:0 2px 8px #0003; color:var(--text); }
+.floating:not([hidden]) ~ #notice { top:64px; }
 #viewer-bar.floating { left:50%; right:auto; top:10px; transform:translateX(-50%); height:44px; width:max-content;
   max-width:calc(100% - 16px); background:#1b202bf5; border:1px solid #ffffff45; border-radius:15px;
   box-shadow:0 2px 5px #0002,0 7px 24px #0d17364f; }
@@ -107,6 +111,7 @@ fill="currentColor" stroke="white" stroke-width="1.5" stroke-linejoin="round"/><
 <div id="hint" hidden></div>
 <div id="viewer-bar" hidden><span id="vm-name"></span><div id="actions"></div></div>
 <div id="tip" hidden></div>
+<div id="notice" role="status" hidden></div>
 <div id="viewer-menu" class="viewer-panel" hidden>
 <hr>
 <div>Display</div>
@@ -127,7 +132,7 @@ const hint=document.getElementById('hint'), controls=document.getElementById('vi
 const actions=document.getElementById('actions'), tip=document.getElementById('tip');
 const lightTheme=matchMedia('(prefers-color-scheme: light)');
 const viewerMenu=document.getElementById('viewer-menu'), submenu=document.getElementById('viewer-submenu');
-let hover=null, pressed=null, anchor=null, source=null, fadeTimer=0, tipTimer=0;
+let hover=null, pressed=null, anchor=null, source=null, fadeTimer=0, tipTimer=0, noticeTimer=0;
 let fullscreen=false, dwellTimer=0, showHint=true;
 const shortcuts=[];
 const options=vmAction('window-options','Window options',true,()=>activate(options));
@@ -203,7 +208,7 @@ function sendToolbarImages() {
 }
 function buildToolbar(order,windowsGuest) {
   const commands=[...viewerShortcuts,['hotkeys','Transmit Keyboard Hotkeys',1<<3],['sas','Send Ctrl+Alt+Del',1],
-                  ['match','Match window size',1<<1],['expand','Enter fullscreen',1<<7]];
+                  ['match','Match window size',1<<1],['size','VM resolution and scale',1<<19],['expand','Enter fullscreen',1<<7]];
   for(const bit of order) {
     const command=commands.find(c=>c[2]===bit);
     if(!command||(!windowsGuest&&command[0]==='sas')) continue;
@@ -268,6 +273,13 @@ function showBar(visible) {
   hint.hidden=!fullscreen||visible||!showHint;
   if(!visible) closePanels();
   layout();
+}
+function showNotice(text) {
+  const notice=document.getElementById('notice');
+  clearTimeout(noticeTimer);
+  notice.textContent=text;
+  notice.hidden=!text;
+  if(text) noticeTimer=setTimeout(()=>{ notice.hidden=true; },20000);
 }
 function cancelDwell() { clearTimeout(dwellTimer); dwellTimer=0; }
 function fullscreenPointer(s) {
@@ -468,6 +480,7 @@ window.chrome.webview.addEventListener('message', e => {
     return;
   }
   if(s.type==='viewer_options') { updateOptions(s); return; }
+  if(s.type==='viewer_notice') { showNotice(s.text); return; }
   if(s.type==='fullscreen_pointer') { fullscreenPointer(s); return; }
   if(s.type==='input') { receiveInput(s); return; }
   if(s.type==='pointer_activity') { pointerActivity(); return; }
